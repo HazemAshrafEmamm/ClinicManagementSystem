@@ -1,5 +1,6 @@
 using ClinicManagementSystem.Data;
 using ClinicManagementSystem.Models;
+using ClinicManagementSystem.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,12 @@ namespace ClinicManagementSystem.Controllers;
 public class PatientsController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private readonly IUserService _userService;
 
-    public PatientsController(ApplicationDbContext context)
+    public PatientsController(ApplicationDbContext context, IUserService userService)
     {
         _context = context;
+        _userService = userService;
     }
 
     // GET: Patients
@@ -111,6 +114,8 @@ public class PatientsController : Controller
 
         try
         {
+            var userId = patient.UserId;
+
             // Remove dependent appointments before deleting the patient record
             if (patient.Appointments.Count > 0)
             {
@@ -119,7 +124,14 @@ public class PatientsController : Controller
 
             _context.Patients.Remove(patient);
             await _context.SaveChangesAsync();
-            TempData["Success"] = "تم حذف المريض وجميع مواعيده المرتبطة بنجاح.";
+
+            // Also delete the linked IdentityUser account so the deleted patient cannot log in again
+            if (!string.IsNullOrEmpty(userId))
+            {
+                await _userService.DeleteUserByIdAsync(userId);
+            }
+
+            TempData["Success"] = "تم حذف المريض وجميع مواعيده وحساب الدخول الخاص به بنجاح.";
         }
         catch (DbUpdateException)
         {

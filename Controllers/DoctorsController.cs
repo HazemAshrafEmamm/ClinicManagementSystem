@@ -174,6 +174,15 @@ public class DoctorsController : Controller
         {
             var doctorEmail = doctor.Email;
 
+            // Remove doctor's working schedules before deleting the doctor record
+            var schedules = await _context.DoctorSchedules
+                .Where(s => s.DoctorId == id)
+                .ToListAsync();
+            if (schedules.Count > 0)
+            {
+                _context.DoctorSchedules.RemoveRange(schedules);
+            }
+
             _context.Doctors.Remove(doctor);
             await _context.SaveChangesAsync();
 

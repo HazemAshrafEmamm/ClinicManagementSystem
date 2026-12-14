@@ -165,6 +165,14 @@ public class PatientPortalController : Controller
             {
                 ModelState.AddModelError("AppointmentDate", "الطبيب لا يعمل في هذا اليوم. يرجى اختيار يوم آخر من أيام عمل الطبيب.");
             }
+            else if (await _context.Appointments.AnyAsync(a =>
+                a.PatientId == model.PatientId
+                && a.DoctorId == model.DoctorId
+                && a.AppointmentDate.Date == model.AppointmentDate.Date
+                && a.Status != AppointmentStatus.Cancelled))
+            {
+                ModelState.AddModelError(string.Empty, "لديك حجز نشط بالفعل مع نفس الطبيب في هذا اليوم.");
+            }
             else
             {
                 // Save date-only pending booking; receptionist confirms the exact time slot

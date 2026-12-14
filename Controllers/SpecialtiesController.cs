@@ -40,6 +40,14 @@ public class SpecialtiesController : Controller
             return View(specialty);
         }
 
+        var normalizedName = specialty.Name.Trim();
+        if (await _context.Specialties.AnyAsync(s => s.Name.ToLower() == normalizedName.ToLower()))
+        {
+            ModelState.AddModelError(nameof(Specialty.Name), "هذا التخصص موجود بالفعل.");
+            return View(specialty);
+        }
+
+        specialty.Name = normalizedName;
         _context.Add(specialty);
         await _context.SaveChangesAsync();
         TempData["Success"] = "تم إضافة التخصص بنجاح.";
@@ -73,6 +81,14 @@ public class SpecialtiesController : Controller
             return View(specialty);
         }
 
+        var normalizedName = specialty.Name.Trim();
+        if (await _context.Specialties.AnyAsync(s => s.Id != specialty.Id && s.Name.ToLower() == normalizedName.ToLower()))
+        {
+            ModelState.AddModelError(nameof(Specialty.Name), "يوجد تخصص آخر بنفس الاسم.");
+            return View(specialty);
+        }
+
+        specialty.Name = normalizedName;
         try
         {
             _context.Update(specialty);

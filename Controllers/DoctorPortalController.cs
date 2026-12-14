@@ -85,6 +85,12 @@ public class DoctorPortalController : Controller
             return NotFound();
         }
 
+        if (appointment.Status == AppointmentStatus.Cancelled)
+        {
+            TempData["Error"] = "لا يمكن تعديل حالة موعد ملغى.";
+            return RedirectToAction(nameof(Index));
+        }
+
         appointment.Status = status;
         if (!string.IsNullOrEmpty(notes))
         {

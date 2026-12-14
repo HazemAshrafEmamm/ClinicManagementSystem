@@ -13,3 +13,9 @@ PublishOutput/
 # SQLite transient WAL/SHM files
 app.db-shm
 app.db-wal
+
+# Local development guides & sensitive config overrides
+refactoring_code_quality_guide.md
+innovation_ux_audit_deep_cleanup_guide.md
+appsettings.*.json
+!appsettings.json

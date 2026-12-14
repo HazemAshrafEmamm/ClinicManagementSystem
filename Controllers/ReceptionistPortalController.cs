@@ -88,6 +88,24 @@ public class ReceptionistPortalController : Controller
             return NotFound();
         }
 
+        // Prevent confirming an appointment that conflicts with another active slot for the same doctor
+        var hasConflict = await _context.Appointments.AnyAsync(a =>
+            a.DoctorId == appointment.DoctorId
+            && a.Id != appointment.Id
+            && a.Status != AppointmentStatus.Cancelled
+            && a.AppointmentDate == editedAppointment.AppointmentDate);
+
+        if (hasConflict)
+        {
+            ModelState.AddModelError(string.Empty, "يوجد موعد آخر لنفس الطبيب في هذا التوقيت تماماً. يرجى اختيار وقت آخر.");
+            var reloadAppointment = await _context.Appointments
+                .AsNoTracking()
+                .Include(a => a.Patient)
+                .Include(a => a.Doctor)
+                .FirstOrDefaultAsync(a => a.Id == id);
+            return View(reloadAppointment);
+        }
+
         try
         {
             appointment.AppointmentDate = editedAppointment.AppointmentDate;
@@ -121,12 +139,20 @@ public class ReceptionistPortalController : Controller
     public async Task<IActionResult> CompleteAppointment(int id)
     {
         var appointment = await _context.Appointments.FindAsync(id);
-        if (appointment != null)
+        if (appointment == null)
         {
-            appointment.Status = AppointmentStatus.Completed;
-            await _context.SaveChangesAsync();
-            TempData["Success"] = "تم تعيين الموعد كمنتهي.";
+            return NotFound();
         }
+
+        if (appointment.Status == AppointmentStatus.Cancelled)
+        {
+            TempData["Error"] = "لا يمكن إكمال موعد ملغى.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        appointment.Status = AppointmentStatus.Completed;
+        await _context.SaveChangesAsync();
+        TempData["Success"] = "تم تعيين الموعد كمنتهي.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -137,12 +163,20 @@ public class ReceptionistPortalController : Controller
     public async Task<IActionResult> CancelAppointment(int id)
     {
         var appointment = await _context.Appointments.FindAsync(id);
-        if (appointment != null)
+        if (appointment == null)
         {
-            appointment.Status = AppointmentStatus.Cancelled;
-            await _context.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء الموعد.";
+            return NotFound();
         }
+
+        if (appointment.Status == AppointmentStatus.Completed)
+        {
+            TempData["Error"] = "لا يمكن إلغاء موعد مكتمل بالفعل.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        appointment.Status = AppointmentStatus.Cancelled;
+        await _context.SaveChangesAsync();
+        TempData["Success"] = "تم إلغاء الموعد.";
 
         return RedirectToAction(nameof(Index));
     }
