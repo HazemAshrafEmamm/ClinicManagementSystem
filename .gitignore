@@ -1,0 +1,15 @@
+# Build & IDE outputs
+bin/
+obj/
+PublishOutput/
+.vs/
+*.user
+*.suo
+
+# Archives & OS files
+*.zip
+.DS_Store
+
+# SQLite transient WAL/SHM files
+app.db-shm
+app.db-wal

@@ -1,4 +1,4 @@
-namespace ClinicManagementSystem.Models;
+namespace ClinicManagementSystem.ViewModels;
 
 public class ErrorViewModel
 {

@@ -106,8 +106,8 @@
         {
             <tr>
                 <td dir="ltr" class="text-end">@appt.AppointmentDate.ToString("HH:mm")</td>
-                <td>@appt.Doctor.FullName</td>
-                <td>@appt.Patient.FullName</td>
+                <td>@appt.Doctor?.FullName</td>
+                <td>@appt.Patient?.FullName</td>
                 <td>
                     @if(appt.Status == AppointmentStatus.Pending)
                     {

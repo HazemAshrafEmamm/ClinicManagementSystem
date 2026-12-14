@@ -1,205 +1,204 @@
 using ClinicManagementSystem.Data;
 using ClinicManagementSystem.Models;
+using ClinicManagementSystem.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
-using ClinicManagementSystem.Services;
+namespace ClinicManagementSystem.Controllers;
 
-namespace ClinicManagementSystem.Controllers
+[Authorize(Roles = "Admin")]
+public class DoctorsController : Controller
 {
-    [Authorize(Roles = "Admin")]
-    public class DoctorsController : Controller
+    private readonly ApplicationDbContext _context;
+    private readonly IUserService _userService;
+
+    public DoctorsController(ApplicationDbContext context, IUserService userService)
     {
-        private readonly ApplicationDbContext _context;
-        private readonly IUserService _userService;
+        _context = context;
+        _userService = userService;
+    }
 
-        public DoctorsController(ApplicationDbContext context, IUserService userService)
+    // GET: Doctors
+    public async Task<IActionResult> Index(string? searchString, int? specialtyId)
+    {
+        var doctorsQuery = _context.Doctors
+            .AsNoTracking()
+            .Include(d => d.Specialty)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(searchString))
         {
-            _context = context;
-            _userService = userService;
+            doctorsQuery = doctorsQuery.Where(d => d.FullName.Contains(searchString));
         }
 
-        // GET: Doctors
-        public async Task<IActionResult> Index(string searchString, int? specialtyId)
+        if (specialtyId.HasValue && specialtyId.Value > 0)
         {
-            var doctors = _context.Doctors.Include(d => d.Specialty).AsQueryable();
+            doctorsQuery = doctorsQuery.Where(d => d.SpecialtyId == specialtyId.Value);
+        }
 
-            if (!string.IsNullOrEmpty(searchString))
+        await PopulateSpecialtiesAsync(specialtyId);
+        ViewData["CurrentSearch"] = searchString;
+
+        return View(await doctorsQuery.ToListAsync());
+    }
+
+    // GET: Doctors/Create
+    public async Task<IActionResult> Create()
+    {
+        await PopulateSpecialtiesAsync();
+        return View();
+    }
+
+    // POST: Doctors/Create
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind("Id,FullName,Phone,Email,SpecialtyId")] Doctor doctor)
+    {
+        if (!ModelState.IsValid)
+        {
+            await PopulateSpecialtiesAsync(doctor.SpecialtyId);
+            return View(doctor);
+        }
+
+        // Provision the doctor's Identity account before persisting the domain record
+        var (succeeded, _, tempPassword, errors) = await _userService.CreateUserWithRoleAsync(doctor.Email!, "Doctor", "Doc");
+        if (!succeeded)
+        {
+            foreach (var error in errors)
             {
-                doctors = doctors.Where(d => d.FullName.Contains(searchString));
+                ModelState.AddModelError(string.Empty, error);
             }
 
-            if (specialtyId.HasValue && specialtyId.Value > 0)
-            {
-                doctors = doctors.Where(d => d.SpecialtyId == specialtyId.Value);
-            }
-
-            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", specialtyId);
-            ViewData["CurrentSearch"] = searchString;
-
-            return View(await doctors.ToListAsync());
+            await PopulateSpecialtiesAsync(doctor.SpecialtyId);
+            return View(doctor);
         }
 
-        // GET: Doctors/Create
-        public IActionResult Create()
+        _context.Add(doctor);
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = !string.IsNullOrEmpty(tempPassword)
+            ? $"تم إضافة الطبيب بنجاح. كلمة المرور المؤقتة للحساب هي: {tempPassword} (يرجى إعطاؤها للطبيب لتسجيل الدخول)."
+            : "تم إضافة بيانات الطبيب. (البريد الإلكتروني لديه حساب بالفعل في النظام)";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET: Doctors/Edit/5
+    public async Task<IActionResult> Edit(int? id)
+    {
+        if (id == null)
         {
-            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name");
-            return View();
+            return NotFound();
         }
 
-        // POST: Doctors/Create
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,FullName,Phone,Email,SpecialtyId")] Doctor doctor)
+        var doctor = await _context.Doctors.FindAsync(id);
+        if (doctor == null)
         {
-            if (ModelState.IsValid)
+            return NotFound();
+        }
+
+        await PopulateSpecialtiesAsync(doctor.SpecialtyId);
+        return View(doctor);
+    }
+
+    // POST: Doctors/Edit/5
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, [Bind("Id,FullName,Phone,Email,SpecialtyId")] Doctor doctor)
+    {
+        if (id != doctor.Id)
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            await PopulateSpecialtiesAsync(doctor.SpecialtyId);
+            return View(doctor);
+        }
+
+        try
+        {
+            var oldDoctor = await _context.Doctors.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+
+            // Keep Identity account email synchronized when the doctor's email changes
+            if (oldDoctor != null && oldDoctor.Email != doctor.Email
+                && !string.IsNullOrEmpty(oldDoctor.Email) && !string.IsNullOrEmpty(doctor.Email))
             {
-                // Create Identity User for the doctor using UserService
-                var (succeeded, _, tempPassword, errors) = await _userService.CreateUserWithRoleAsync(doctor.Email, "Doctor", "Doc");
-                
-                if (succeeded)
+                var (updateSucceeded, errorMsg) = await _userService.UpdateEmailAsync(oldDoctor.Email, doctor.Email);
+                if (!updateSucceeded)
                 {
-                    if (!string.IsNullOrEmpty(tempPassword))
-                    {
-                        TempData["Success"] = $"تم إضافة الطبيب بنجاح. كلمة المرور المؤقتة للحساب هي: {tempPassword} (يرجى إعطاؤها للطبيب لتسجيل الدخول).";
-                    }
-                    else
-                    {
-                        TempData["Success"] = "تم إضافة بيانات الطبيب. (البريد الإلكتروني لديه حساب بالفعل في النظام)";
-                    }
-                }
-                else
-                {
-                    foreach (var error in errors)
-                    {
-                        ModelState.AddModelError(string.Empty, error);
-                    }
-                    ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", doctor.SpecialtyId);
+                    ModelState.AddModelError("Email", errorMsg!);
+                    await PopulateSpecialtiesAsync(doctor.SpecialtyId);
                     return View(doctor);
                 }
-
-                _context.Add(doctor);
-                await _context.SaveChangesAsync();
-                
-                return RedirectToAction(nameof(Index));
             }
-            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", doctor.SpecialtyId);
-            return View(doctor);
+
+            _context.Update(doctor);
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "تم تعديل بيانات الطبيب بنجاح.";
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (!await _context.Doctors.AnyAsync(e => e.Id == doctor.Id))
+            {
+                return NotFound();
+            }
+            throw;
         }
 
-        // GET: Doctors/Edit/5
-        public async Task<IActionResult> Edit(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
+        return RedirectToAction(nameof(Index));
+    }
 
-            var doctor = await _context.Doctors.FindAsync(id);
-            if (doctor == null)
-            {
-                return NotFound();
-            }
-            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", doctor.SpecialtyId);
-            return View(doctor);
+    // POST: Doctors/Delete/5
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(int id)
+    {
+        var doctor = await _context.Doctors.FindAsync(id);
+        if (doctor == null)
+        {
+            return NotFound();
         }
 
-        // POST: Doctors/Edit/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,FullName,Phone,Email,SpecialtyId")] Doctor doctor)
+        // Prevent deletion when appointments exist for this doctor
+        if (await _context.Appointments.AnyAsync(a => a.DoctorId == id))
         {
-            if (id != doctor.Id)
-            {
-                return NotFound();
-            }
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    var oldDoctor = await _context.Doctors.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
-
-                    // If email changed, update IdentityUser
-                    if (oldDoctor != null && oldDoctor.Email != doctor.Email && oldDoctor.Email != null && doctor.Email != null)
-                    {
-                        var (updateSucceeded, errorMsg) = await _userService.UpdateEmailAsync(oldDoctor.Email, doctor.Email);
-                        if (!updateSucceeded)
-                        {
-                            ModelState.AddModelError("Email", errorMsg!);
-                            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", doctor.SpecialtyId);
-                            return View(doctor);
-                        }
-                    }
-
-                    _context.Update(doctor);
-                    await _context.SaveChangesAsync();
-                    TempData["Success"] = "تم تعديل بيانات الطبيب بنجاح.";
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!DoctorExists(doctor.Id))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                return RedirectToAction(nameof(Index));
-            }
-            ViewData["Specialties"] = new SelectList(_context.Specialties, "Id", "Name", doctor.SpecialtyId);
-            return View(doctor);
-        }
-
-        // POST: Doctors/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id)
-        {
-            var doctor = await _context.Doctors.Include(d => d.Appointments).FirstOrDefaultAsync(d => d.Id == id);
-            
-            if (doctor == null)
-            {
-                return NotFound();
-            }
-
-            // Check if there are related appointments
-            if (doctor.Appointments.Any())
-            {
-                TempData["Error"] = "لا يمكن حذف هذا الطبيب لوجود مواعيد مرتبطة به.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            try
-            {
-                string doctorEmail = doctor.Email;
-
-                _context.Doctors.Remove(doctor);
-                await _context.SaveChangesAsync();
-
-                // Delete the IdentityUser account if it exists
-                if (!string.IsNullOrEmpty(doctorEmail))
-                {
-                    await _userService.DeleteUserByEmailAsync(doctorEmail);
-                }
-
-                TempData["Success"] = "تم حذف الطبيب وحساب الدخول الخاص به بنجاح.";
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "تم حذف بيانات الطبيب، ولكن حدث خطأ أثناء حذف الحساب الخاص به: " + ex.Message;
-            }
-            
+            TempData["Error"] = "لا يمكن حذف هذا الطبيب لوجود مواعيد مرتبطة به.";
             return RedirectToAction(nameof(Index));
         }
 
-        private bool DoctorExists(int id)
+        try
         {
-            return _context.Doctors.Any(e => e.Id == id);
+            var doctorEmail = doctor.Email;
+
+            _context.Doctors.Remove(doctor);
+            await _context.SaveChangesAsync();
+
+            if (!string.IsNullOrEmpty(doctorEmail))
+            {
+                await _userService.DeleteUserByEmailAsync(doctorEmail);
+            }
+
+            TempData["Success"] = "تم حذف الطبيب وحساب الدخول الخاص به بنجاح.";
         }
+        catch (Exception ex)
+        {
+            TempData["Error"] = "تم حذف بيانات الطبيب، ولكن حدث خطأ أثناء حذف الحساب الخاص به: " + ex.Message;
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task PopulateSpecialtiesAsync(int? selectedSpecialtyId = null)
+    {
+        var specialties = await _context.Specialties
+            .AsNoTracking()
+            .OrderBy(s => s.Name)
+            .ToListAsync();
+
+        ViewData["Specialties"] = new SelectList(specialties, "Id", "Name", selectedSpecialtyId);
     }
 }

@@ -1,37 +1,51 @@
 using ClinicManagementSystem.Data;
+using ClinicManagementSystem.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+// ============================================================================
+// 1. Database & Identity Configuration
+// ============================================================================
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
+builder.Services.AddDefaultIdentity<IdentityUser>(options =>
+    options.SignIn.RequireConfirmedAccount = false)
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
+
+// ============================================================================
+// 2. Dependency Injection (Services & MVC)
+// ============================================================================
 builder.Services.AddControllersWithViews();
-builder.Services.AddScoped<ClinicManagementSystem.Services.IUserService, ClinicManagementSystem.Services.UserService>();
+builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
 
-// Apply Migrations & Seed Data
+// ============================================================================
+// 3. Idempotent Database Migration & Seeding
+// ============================================================================
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     var context = services.GetRequiredService<ApplicationDbContext>();
-    
-    // Automatically apply migrations
-    context.Database.Migrate();
 
-    // Seed Roles and Data
+    // Automatically apply pending EF Core migrations on startup
+    await context.Database.MigrateAsync();
+
+    // Seed default roles, users, and initial specialties idempotently
     await DbSeeder.SeedAsync(services);
 }
 
-// Configure the HTTP request pipeline.
+// ============================================================================
+// 4. Middleware Pipeline & Routing
+// ============================================================================
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -39,13 +53,13 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
@@ -56,6 +70,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapRazorPages()
-   .WithStaticAssets();
+    .WithStaticAssets();
 
 app.Run();

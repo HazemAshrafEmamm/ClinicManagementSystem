@@ -1,53 +1,55 @@
 using ClinicManagementSystem.Data;
-using ClinicManagementSystem.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClinicManagementSystem.Controllers
+namespace ClinicManagementSystem.Controllers;
+
+[Authorize(Roles = "Admin, Receptionist")]
+public class AppointmentsController : Controller
 {
-    [Authorize(Roles = "Admin, Receptionist")]
-    public class AppointmentsController : Controller
+    private readonly ApplicationDbContext _context;
+
+    public AppointmentsController(ApplicationDbContext context)
     {
-        private readonly ApplicationDbContext _context;
+        _context = context;
+    }
 
-        public AppointmentsController(ApplicationDbContext context)
+    // GET: Appointments (Doctor Schedules)
+    public async Task<IActionResult> Index(int? filterDoctorId, DayOfWeek? filterDay)
+    {
+        var schedulesQuery = _context.DoctorSchedules
+            .AsNoTracking()
+            .Include(s => s.Doctor)
+            .AsQueryable();
+
+        if (filterDoctorId.HasValue && filterDoctorId.Value > 0)
         {
-            _context = context;
+            schedulesQuery = schedulesQuery.Where(s => s.DoctorId == filterDoctorId.Value);
         }
 
-        // GET: Appointments (Doctor Schedules)
-        public async Task<IActionResult> Index(int? filterDoctorId, DayOfWeek? filterDay)
+        if (filterDay.HasValue)
         {
-            var schedules = _context.DoctorSchedules
-                .Include(s => s.Doctor)
-                .AsQueryable();
-
-            if (filterDoctorId.HasValue && filterDoctorId.Value > 0)
-            {
-                schedules = schedules.Where(s => s.DoctorId == filterDoctorId.Value);
-            }
-
-            if (filterDay.HasValue)
-            {
-                schedules = schedules.Where(s => s.DayOfWeek == filterDay.Value);
-            }
-
-            ViewData["Doctors"] = new SelectList(_context.Doctors, "Id", "FullName", filterDoctorId);
-            ViewData["CurrentDayFilter"] = filterDay;
-            
-            // Order locally because of SQLite limitations with enums/timespans if any, 
-            // but for DoctorId it's fine. We will order by DoctorName, then DayOfWeek, then StartTime.
-            var schedulesList = await schedules.ToListAsync();
-
-            var sortedSchedules = schedulesList
-                .OrderBy(s => s.Doctor?.FullName)
-                .ThenBy(s => s.DayOfWeek)
-                .ThenBy(s => s.StartTime)
-                .ToList();
-
-            return View(sortedSchedules);
+            schedulesQuery = schedulesQuery.Where(s => s.DayOfWeek == filterDay.Value);
         }
+
+        var doctors = await _context.Doctors
+            .AsNoTracking()
+            .OrderBy(d => d.FullName)
+            .ToListAsync();
+
+        ViewData["Doctors"] = new SelectList(doctors, "Id", "FullName", filterDoctorId);
+        ViewData["CurrentDayFilter"] = filterDay;
+
+        // Order in memory because SQLite does not natively support TimeSpan ordering
+        var schedulesList = await schedulesQuery.ToListAsync();
+        var sortedSchedules = schedulesList
+            .OrderBy(s => s.Doctor?.FullName)
+            .ThenBy(s => s.DayOfWeek)
+            .ThenBy(s => s.StartTime)
+            .ToList();
+
+        return View(sortedSchedules);
     }
 }

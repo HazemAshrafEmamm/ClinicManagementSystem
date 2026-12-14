@@ -1,0 +1,14 @@
+/* Authentication & Identity Pages */
+.auth-card {
+  max-width: 460px;
+  margin: 2rem auto;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  padding: 2rem;
+}
+
+.auth-header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}

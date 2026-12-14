@@ -32,9 +32,9 @@
                         {
                             <tr>
                                 <td class="fw-bold">
-                                    <i class="bi bi-person-circle text-primary me-1"></i> @item.Doctor.FullName
+                                    <i class="bi bi-person-circle text-primary me-1"></i> @item.Doctor?.FullName
                                 </td>
-                                <td>@item.Doctor.Specialty.Name</td>
+                                <td>@item.Doctor?.Specialty?.Name</td>
                                 <td><i class="bi bi-clock text-muted me-1"></i> @item.AppointmentDate.ToString("yyyy/MM/dd hh:mm tt")</td>
                                 <td>
                                     @{

@@ -1,0 +1,107 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+}
+
+<nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light sticky-top mb-4">
+    <div class="container-fluid">
+        <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-hospital text-primary me-1"></i> إدارة العيادة
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse"
+                aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+            <ul class="navbar-nav flex-grow-1 gap-1">
+                @if (User.IsInRole("Patient"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "PatientPortal" && currentAction == "Directory" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="PatientPortal" asp-action="Directory">
+                            <i class="bi bi-compass me-1"></i> دليل العيادة
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "PatientPortal" && currentAction == "Index" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="PatientPortal" asp-action="Index">
+                            <i class="bi bi-calendar2-check me-1"></i> مواعيدي
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "PatientPortal" && currentAction == "BookAppointment" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="PatientPortal" asp-action="BookAppointment">
+                            <i class="bi bi-plus-circle me-1"></i> حجز موعد
+                        </a>
+                    </li>
+                }
+                else if (User.IsInRole("Doctor"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "DoctorPortal" && currentAction == "Index" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="DoctorPortal" asp-action="Index">
+                            <i class="bi bi-speedometer2 me-1"></i> لوحة الطبيب
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "DoctorPortal" && currentAction == "Schedule" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="DoctorPortal" asp-action="Schedule">
+                            <i class="bi bi-calendar-range me-1"></i> مواعيد العمل
+                        </a>
+                    </li>
+                }
+                else if (User.IsInRole("Receptionist"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "ReceptionistPortal" && currentAction == "Index" ? "fw-bold text-success" : "text-dark")"
+                           asp-area="" asp-controller="ReceptionistPortal" asp-action="Index">
+                            <i class="bi bi-headset me-1"></i> لوحة الاستقبال
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Patients" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Patients" asp-action="Index">
+                            <i class="bi bi-people me-1"></i> المرضى
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "ReceptionistPortal" && currentAction == "DoctorSchedules" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="ReceptionistPortal" asp-action="DoctorSchedules">
+                            <i class="bi bi-calendar3 me-1"></i> جداول الأطباء
+                        </a>
+                    </li>
+                }
+                else if (User.IsInRole("Admin"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Home" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Home" asp-action="Index">
+                            <i class="bi bi-speedometer2 me-1"></i> لوحة التحكم
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Specialties" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Specialties" asp-action="Index">التخصصات</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Doctors" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Doctors" asp-action="Index">الأطباء</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Receptionists" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Receptionists" asp-action="Index">موظفي الاستقبال</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Patients" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Patients" asp-action="Index">المرضى</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentController == "Appointments" ? "fw-bold text-primary" : "text-dark")"
+                           asp-area="" asp-controller="Appointments" asp-action="Index">جداول الأطباء</a>
+                    </li>
+                }
+            </ul>
+            <partial name="_LoginPartial" />
+        </div>
+    </div>
+</nav>
